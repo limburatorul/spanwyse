@@ -36,10 +36,27 @@ import threading
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat, ImageTk
 
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 FROZEN = getattr(sys, 'frozen', False)
+
+
+def _packaged():
+    """True in the Microsoft Store build (an MSIX package): the Store updates it, and only Windows can start it at
+    sign-in (its StartupTask), so the in-place update and the Run key are not used there."""
+    try:
+        import ctypes
+        length = ctypes.c_uint32(0)
+        # APPMODEL_ERROR_NO_PACKAGE (15700) outside a package; ERROR_INSUFFICIENT_BUFFER (122) inside one.
+        return ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(length), None) != 15700
+    except Exception:
+        return False
+
+
+STORE = _packaged()
 # Next to the .exe when packaged (PyInstaller unpacks __file__ into a temp folder).
 HERE = os.path.dirname(sys.executable if FROZEN else os.path.abspath(__file__))
+# Installed as part of Display Labs, whose installer brings new versions: the in-place update is not used there.
+BUNDLED = FROZEN and os.path.exists(os.path.join(HERE, 'DisplayLabs.exe'))
 RES = getattr(sys, '_MEIPASS', HERE)  # bundled read-only files (the icon)
 # Settings and generated images live beside the other Protagonist Labs apps' (before 1.2 they sat next to
 # the exe; move_old_data() brings them over). apps\ holds a card per app, so the apps can find each other.
@@ -1362,6 +1379,7 @@ class App:
         self.smooth = tk.BooleanVar(value=saved.get('smooth', True))
         self.stop_we = tk.BooleanVar(value=saved.get('stop_we', True))
         self.auto_update = tk.BooleanVar(value=saved.get('updates', True))
+        self.moved_told = cfg.get('moved_told', False)  # the one-time note that Spanwyse moved into Display Labs
         self.lock = tk.BooleanVar(value=saved.get('lock', False))
         self.fetching = set()  # daily wallpapers whose picture is being downloaded
         self.loupe = tk.BooleanVar(value=False)
@@ -1412,6 +1430,8 @@ class App:
             except OSError:
                 pass
             root.after(15000, self.check_updates)
+            if not (BUNDLED or STORE or self.moved_told):
+                root.after(4000, self.tell_moved)
         root.after(5000, self.check_daily)
 
     # --- layout ---
@@ -1723,6 +1743,21 @@ class App:
         m.tk_popup(pt.x, pt.y)
 
     # --- updates ---
+    def tell_moved(self):
+        """1.3.0 is the last Spanwyse on its own: say once, with the window up even if it started in the tray, that
+        new versions come with Display Labs. Its settings folder stays the same, so nothing is lost by moving."""
+        self.moved_told = True
+        self.store()
+        self.show()
+        if messagebox.askyesno(
+                'Spanwyse is now part of Display Labs',
+                'Spanwyse is developed inside Display Labs now, a free app that also puts your windows back where they '
+                'were after a full-screen game changes the resolution.\n\n'
+                'This copy keeps working, but it gets no more updates. Install Display Labs and Spanwyse comes with '
+                'it, with your wallpapers and settings where they are; then this file can go.\n\n'
+                'Open the Display Labs page?', parent=self.root):
+            os.startfile('https://protagonistlabs.app/displaylabs/')
+
     def check_updates(self, manual=False):
         """In a thread: the network must not hold up the window. The automatic check stays quiet when there is
         nothing new or it couldn't check, and runs again in six hours; a click always answers."""
@@ -1733,6 +1768,14 @@ class App:
         if not FROZEN:
             if manual:
                 self.status['text'] = 'Running from source: update with git pull. The exe updates itself.'
+            return
+        if STORE:
+            if manual:
+                self.status['text'] = 'The Microsoft Store keeps this copy of Spanwyse up to date.'
+            return
+        if BUNDLED:
+            if manual:
+                self.status['text'] = 'Spanwyse comes with Display Labs: new versions arrive with its installer.'
             return
         if self.update_waiting or self.update_job:
             if manual and self.update_waiting:
@@ -1797,6 +1840,11 @@ class App:
         return f'"{pyw if os.path.exists(pyw) else sys.executable}" "{os.path.abspath(__file__)}" --tray'
 
     def set_autostart(self):
+        if STORE:
+            # A Store package starts at sign-in through its StartupTask, which only Windows can switch on.
+            if self.autostart.get():
+                os.startfile('ms-settings:startupapps')
+            return
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE)
         if not self.autostart.get():
             if self.autostart_cmd() is not None:
@@ -2069,7 +2117,7 @@ class App:
                                unit=self.rot_unit.get()),
                    grid=dict(step=self.grid_step.get(), snap=self.grid_snap.get()),
                    options=dict(smooth=self.smooth.get(), stop_we=self.stop_we.get(), updates=self.auto_update.get(),
-                                lock=self.lock.get()))
+                                lock=self.lock.get()), moved_told=self.moved_told)
         json.dump(cfg, open(CONFIG, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
 
     def set_thumb(self, p, layers):

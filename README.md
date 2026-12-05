@@ -1,7 +1,10 @@
 # Spanwyse
 
-**Download and details:** [protagonistlabs.app/spanwyse](https://protagonistlabs.app/spanwyse/)
-· [latest release](https://github.com/limburatorul/spanwyse/releases/latest)
+**Part of Display Labs:** [protagonistlabs.app/displaylabs](https://protagonistlabs.app/displaylabs/)
+· [latest release](https://github.com/limburatorul/display-labs/releases/latest)
+
+Spanwyse was its own app until 1.3.0, the last standalone release; it is developed here now and installed
+with Display Labs, which brings its new versions. 1.3.0 on its own says so once, the first time it starts.
 
 Wallpapers that line up across monitors of different sizes, resolutions and orientations.
 
@@ -18,8 +21,8 @@ a picture-of-the-day wallpaper, downloads that picture from Bing, Wallhaven or W
 
 ## Starting it
 
-Download **`Spanwyse.exe`** from the [latest release](https://github.com/limburatorul/spanwyse/releases/latest)
-and run it. One file, no installer, no administrator rights. Its settings and the images it generates live
+Install Display Labs and open Spanwyse from its **Wallpapers…** button or its Start menu shortcut. (The
+standalone `Spanwyse.exe`, up to 1.3.0, is one file with no installer and needs no administrator rights.) Its settings and the images it generates live
 in `%APPDATA%\ProtagonistLabs\Spanwyse`, beside the other Protagonist Labs apps' (versions before 1.2 kept
 them next to the exe; 1.2 moves them there by itself), so the exe can sit anywhere. In a folder only
 administrators can write in, such as Program Files, an update asks for permission once, when you restart
